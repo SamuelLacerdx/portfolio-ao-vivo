@@ -575,6 +575,71 @@ function criarBoneco(k) {
 }
 
 
+// Tapete listrado com franjas, em cores quentes para contrastar com o chão azul.
+function criarTapete(k) {
+  const g = k.grupo(k.caixa(2.9, .006, 2, 'creme'), k.caixa(2.74, .009, 1.84, 'coral'));
+  for (const s of [-1, 1]) {
+    g.add(k.caixa(.3, .012, 1.84, 'sol', s * .98), k.caixa(.07, .012, 1.84, 'creme', s * .72), k.caixa(.07, .012, 1.84, 'creme', s * 1.24));
+    for (let i = 0; i < 12; i++) g.add(k.caixa(.1, .005, .07, 'creme', s * 1.49, 0, (i - 5.5) * .17));
+  }
+  g.add(k.placa([[-.4, 0], [0, -.55], [.4, 0], [0, .55]], .004, 'creme'), k.placa([[-.27, 0], [0, -.37], [.27, 0], [0, .37]], .004, 'lilas'));
+  g.children.slice(-2).forEach((m, i) => { m.rotation.x = -Math.PI / 2; m.position.y = .01 + i * .003; });
+  g.children.forEach(m => { m.castShadow = false; });
+  return g;
+}
+
+// Mascote do Claude Code: bloco laranja com dois olhos, dois bracinhos e quatro pernas. Altura de 0,32 m.
+function criarClaude(k) {
+  const cor = '#d97757', junta = (m, x, y, z) => { const j = k.grupo(m); j.position.set(x, y, z); return j; };
+  const olhos = [-1, 1].map(s => k.malha(new k.THREE.BoxGeometry(.034, .062, .012), '#1d1a19', s * .09, .225, .108));
+  const bracos = [-1, 1].map(s => junta(k.caixa(.07, .065, .1, cor, s * .035, -.032, 0), s * .19, .17, 0));
+  const pernas = [-.155, -.075, .075, .155].map(x => junta(k.caixa(.045, .09, .08, cor, 0, -.08, 0), x, .08, 0));
+  const corpo = k.grupo(k.caixa(.4, .24, .2, cor, 0, .08, 0), ...olhos, ...bracos, ...pernas), g = k.grupo(corpo);
+  g.userData = { corpo, olhos, bracos, pernas }; return g;
+}
+
+// Vida do Claude na prateleira: gestos sozinho, e festa quando alguém fala com ele.
+function criarRotinaClaude(claude, balao) {
+  const { corpo, olhos, bracos, pernas } = claude.userData, giro = -.35; // de frente para a vista inicial
+  let gesto, chamado = false;
+  function* dura(seg, fn = () => {}) { for (let t = 0; t < seg;) { t += yield; fn(Math.min(1, t / seg)); } }
+  function neutro() {
+    corpo.position.set(0, 0, 0); corpo.rotation.set(0, giro, 0); balao.visible = false;
+    olhos.forEach(o => { o.scale.y = 1; }); bracos.forEach(b => { b.rotation.z = 0; }); pernas.forEach(p => { p.rotation.x = 0; });
+  }
+  const abre = (i, a) => { bracos[i].rotation.z = i ? a : -a; }, vaiVolta = t => Math.sin(t * Math.PI);
+  const gestos = [
+    () => dura(.2, t => olhos.forEach(o => { o.scale.y = 1 - .9 * vaiVolta(t); })),
+    () => dura(2.2, t => { corpo.rotation.y = giro + Math.sin(t * Math.PI * 2) * .6; }),
+    () => dura(1.6, t => abre(0, vaiVolta(t) * (.8 + Math.sin(t * 25) * .4))),
+    () => dura(2.4, t => { // passinhos para os lados
+      corpo.position.x = Math.sin(t * Math.PI * 2) * .05; corpo.position.y = Math.abs(Math.sin(t * 25)) * .012;
+      pernas.forEach((p, i) => { p.rotation.x = Math.sin(t * 25 + i * Math.PI) * .4 * vaiVolta(t); });
+    })
+  ];
+  function* viver() { for (;;) { neutro(); yield* dura(1 + Math.random() * 2); yield* gestos[Math.floor(Math.random() * gestos.length)](); } }
+  function* festa(fala, parado) {
+    neutro(); balao.visible = fala;
+    if (!parado) yield* dura(1.3, t => {
+      const pulo = Math.abs(Math.sin(t * Math.PI * 2)); corpo.position.y = pulo * .14;
+      if (fala) corpo.rotation.y = giro + t * t * (3 - 2 * t) * Math.PI * 2;
+      abre(0, pulo * 1.1); abre(1, pulo * 1.1);
+    });
+    if (fala) yield* dura(2, t => { if (!parado) abre(0, vaiVolta(t) * (.8 + Math.sin(t * 30) * .4)); });
+    chamado = false; gesto = viver(); gesto.next();
+  }
+  gesto = viver(); gesto.next();
+  return {
+    // Com fala, mostra o balão. Parado, para quem prefere menos movimento, só o balão aparece.
+    festejar(fala = false, parado = false) { if (chamado && !fala) return; chamado = true; gesto = festa(fala, parado); gesto.next(); },
+    // Pausado, só termina o que alguém pediu. O texto só muda quando há algo novo para desenhar.
+    passo(dt, solto) {
+      if (solto || chamado) gesto.next(dt / 1000);
+      return [corpo.position.x, corpo.position.y, corpo.rotation.y, olhos[0].scale.y, bracos[0].rotation.z, bracos[1].rotation.z, pernas[0].rotation.x, +balao.visible].map(n => n.toFixed(3)).join();
+    }
+  };
+}
+
 // Rotina do boneco: escolhe uma parada, anda até ela, usa o objeto e olha para a câmera.
 // Parada: { x, z, olha: [x, z], usar }, em metros do quarto. O meio (LIVRE) não tem móveis, então todo caminho passa por ele.
 function criarRotina(boneco, paradas, { visivel, camera }) {
@@ -664,10 +729,12 @@ async function montarQuarto() {
   });
 
   const pecas = [], cinza = new THREE.MeshStandardMaterial({ color: '#94a0b5', flatShading: true });
-  function por(i, obj, x, y, z, { onda = 1, abre, nome } = {}) {
+  function por(i, obj, x, y, z, { onda = 1, abre, clique, nome } = {}) {
     obj.position.set(x, y, z); paredes[i].g.add(obj);
-    const el = document.createElement(abre ? 'button' : 'div');
-    if (abre) { el.type = 'button'; el.dataset.abre = abre; el.setAttribute('aria-haspopup', 'dialog'); el.setAttribute('aria-label', nome); }
+    const el = document.createElement(nome ? 'button' : 'div');
+    if (nome) { el.type = 'button'; el.setAttribute('aria-label', nome); }
+    if (abre) { el.dataset.abre = abre; el.setAttribute('aria-haspopup', 'dialog'); }
+    if (clique) el.onclick = clique;
     el.dataset.b = '3d'; el.dataset.onda = onda;
     if (paredes[i].el.dataset.feita) el.classList.add('on');
     paredes[i].el.append(el);
@@ -699,14 +766,20 @@ async function montarQuarto() {
     tocaveis[b.dataset.abre] = o; o.position.set(-.32, 0, 0); t.position.set(.5, .22, .02);
     por(0, k.grupo(o, t), -1.2, 1.98 - .93 * n, .32, { onda: 3, abre: b.dataset.abre, nome: `Abrir projeto ${b.textContent}` });
   });
-  const lampada = criarLampada(k), ideia = k.malha(new THREE.PlaneGeometry(1.15, .55), aceso(k.tela(1.25, .6, (c, W) => {
-    c.textAlign = 'left'; k.texto(c, 'Ideias', W / 2, 0, W, 78, 800, '#f0bd4a');
-    k.texto(c, itens('.t-ideias li').map(li => li.textContent.trim()).join(' · '), W / 2, 96, W, 62, 700, '#f1ebdd');
-  })), .38, .42, .12);
-  ideia.castShadow = false; lampada.position.x = -.45;
+  const lampada = criarLampada(k), ideia = letreiro('Ideias', .8, .24, '#f0bd4a');
+  ideia.position.set(.32, .18, .12); lampada.position.x = -.45;
   const bulbo = lampada.children[5]; bulbo.material = bulbo.material.clone(); bulbo.material.emissive.set('#ffcf5a'); bulbo.material.emissiveIntensity = 0;
-  por(0, criarPrateleira(k, 1.9), 1.25, 1.5, 0, { onda: 2 });
-  por(0, k.grupo(lampada, ideia), 1.25, 1.5, .25, { onda: 3 });
+  por(0, criarPrateleira(k, 2.4), 1.5, 1.5, 0, { onda: 2 });
+  por(0, k.grupo(lampada, ideia), 1.08, 1.5, .25, { onda: 3 });
+  const claude = criarClaude(k), balao = k.malha(new THREE.PlaneGeometry(.84, .4), aceso(k.tela(.84, .4, (c, W, H) => {
+    c.fillStyle = k.cores.creme; c.beginPath();
+    for (const [x, y] of [[.06, 0], [.94, 0], [1, .12], [1, .7], [.94, .82], [.56, .82], [.5, 1], [.44, .82], [.06, .82], [0, .7], [0, .12]]) c.lineTo(x * W, y * H);
+    c.fill(); k.texto(c, 'Oi! Eu sou o Claude.', W / 2, H * .12, W * .9, H * .28, 800);
+  })), 0, .6, .15);
+  balao.castShadow = false; balao.visible = false;
+  const rotinaClaude = criarRotinaClaude(claude, balao);
+  const pecaClaude = por(0, claude, 2.45, 1.5, .28, { onda: 3, nome: 'Cumprimentar o Claude', clique: () => rotinaClaude.festejar(true, semMovimento.matches) });
+  claude.add(balao); // depois do por, para não aumentar a área de clique
   por(0, criarEspada(k), -1.5, 2.9, .3, { onda: 3 });
   const costela = criarCostela(k); por(0, costela, -2.72, 0, .55);
 
@@ -724,6 +797,8 @@ async function montarQuarto() {
     c.scale.setScalar(passo / 1.12); por(1, c, 1.62 + (n - (empresas.length - 1) / 2) * passo, 1.35, .02, { onda: 2 });
   });
 
+  const tapete = criarTapete(k); por(1, tapete, 0, 0, L / 2);
+  chao.attach(tapete); // some junto com o chão quando visto por baixo
   const boneco = criarBoneco(k); boneco.rotation.y = .6;
   const pecaBoneco = por(1, boneco, 1.65, 0, .7, { onda: 2 });
   cena.attach(boneco); // nasce com a parede 1, mas anda pelo quarto todo
@@ -752,7 +827,7 @@ async function montarQuarto() {
   por(3, criarEspada(k), -2.6, 0, .5);
 
   // Paradas do boneco: parede, onde ele fica e para onde olha (x e z na parede) e o que faz lá.
-  const luz = new THREE.PointLight('#ffcf5a', 0, 3.5); cena.add(luz); paredes[0].g.localToWorld(luz.position.set(.8, 1.8, .6));
+  const luz = new THREE.PointLight('#ffcf5a', 0, 3.5); cena.add(luz); paredes[0].g.localToWorld(luz.position.set(.63, 1.8, .6));
   const noQuarto = (i, x, z) => { const q = paredes[i].g.localToWorld(new THREE.Vector3(x, 0, z)); return [q.x, q.z]; };
   const parada = (i, x, z, ox, oz, usar) => { const [a, b] = noQuarto(i, x, z); return { i, x: a, z: b, olha: noQuarto(i, ox, oz), usar }; };
   // Estica o braço direito e mexe no objeto; fn recebe t de 0 a 1 e termina sempre em 1, mesmo se a rotina for interrompida.
@@ -761,7 +836,7 @@ async function montarQuarto() {
   };
   const balanco = t => Math.sin(t * 22) * (1 - t);
   const paradas = [
-    parada(0, .8, 1, .8, .25, function* (b) { // pula e acende ou apaga a ideia
+    parada(0, .63, 1, .63, .25, function* (b) { // pula e acende ou apaga a ideia
       b.pose({ cabeca: -.25 }); yield* b.dura(.5);
       b.pose({ cabeca: -.25, bracos: [[0, .3, -.2], [-2.4, .25, 0]] });
       yield* b.pula(b.pos.x, 0, b.pos.z, .3);
@@ -779,6 +854,13 @@ async function montarQuarto() {
       b.vira(...volta); b.pose({ bracos: [[-.5, .3, -.5], [-.5, .3, -.5]] }); yield* b.pula(volta[0], 0, volta[1]);
     })
   ];
+  paradas.push(parada(0, 1.7, 1, 2.45, .28, function* (b) { // acena para o Claude e os dois pulam
+    b.pose({ cabeca: -.3 }); yield* b.dura(.4);
+    yield* b.dura(1.2, t => b.pose({ cabeca: -.3, bracos: [[0, .1, -.2], [0, 1.9 + Math.sin(t * 20) * .25, 0]] }));
+    rotinaClaude.festejar(); b.pose({ cabeca: -.3, bracos: [[0, 1.9, 0], [0, 1.9, 0]] });
+    for (let i = 0; i < 2; i++) yield* b.pula(b.pos.x, 0, b.pos.z, .16);
+    yield* b.dura(.5);
+  }));
   const caixas = tocaveis['d-stock'];
   if (caixas) paradas.push(parada(0, -1.1, 1.05, -1.52, .32, tocar(-1.5, 1.4, t => { caixas.position.y = Math.abs(Math.sin(t * 9.42)) * .12 * (1 - t); caixas.rotation.z = balanco(t) * .1; })));
   trofeus.forEach(t => { const { x } = t.position; paradas.push(parada(2, x + (x > 0 ? -.35 : .35), 1.05, x, .32, tocar(-1.35, 1.8, p => { t.rotation.y = p * p * (3 - 2 * p) * Math.PI * 2; }))); });
@@ -795,8 +877,8 @@ async function montarQuarto() {
   const deFrente = p => Math.cos((vis.yaw - p.angulo) * graus) * Math.cos(vis.el * graus) > (Math.abs(vis.el) > 70 ? -.35 : .03);
   const botoes = [...document.querySelectorAll('.vistas button')];
   const rotina = criarRotina(boneco, paradas, { visivel: p => paredes[p.i].g.visible, camera: () => vis.yaw * graus });
-  const pausa = document.getElementById('pausa'); let solto = !semMovimento.matches, passos = '';
-  const rotular = () => { pausa.textContent = solto ? 'Pausar boneco' : 'Soltar boneco'; }; rotular();
+  const pausa = document.getElementById('pausa'); let solto = !semMovimento.matches, passos = '', gestos = '';
+  const rotular = () => { pausa.textContent = solto ? 'Pausar animação' : 'Continuar animação'; }; rotular();
   pausa.onclick = () => { solto = !solto; rotular(); };
 
   function medir() {
@@ -850,7 +932,9 @@ async function montarQuarto() {
     }
     if (!pecaBoneco.cor || pecaBoneco.e < 1) { if (passos) { rotina.reiniciar(); passos = ''; } } // a parede está sendo montada
     else if (solto) passos = rotina.passo(dt);
-    s += passos;
+    if (pecaClaude.cor && paredes[0].g.visible) gestos = rotinaClaude.passo(dt, solto);
+    balao.rotation.y = (vis.yaw - paredes[0].angulo) * graus; // de frente para a câmera
+    s += passos + '|' + gestos;
     if (s !== assinatura) {
       assinatura = s; assentado = parou; posicionar();
       for (const p of pecas) {
