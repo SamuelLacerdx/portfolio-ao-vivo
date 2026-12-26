@@ -520,50 +520,122 @@ function criarBoneco(k) {
     m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return m;
   };
   const gira = (m, x, y, z) => { m.rotation.set(x, y, z); return m; };
+  // Grupo que gira em torno de (x, y, z); as peças continuam nas medidas do corpo.
+  const junta = (x, y, z, ...ms) => { const j = k.grupo(...ms); ms.forEach(m => m.position.sub(V(x, y, z))); j.position.set(x, y, z); return j; };
+  const cruzados = k.grupo(), cabeca = junta(0, .62, 0), miolo = k.grupo(), pernas = [], bracos = [];
+  miolo.position.y = -.62; cabeca.add(miolo);
+  g.add(cruzados, cabeca);
 
-  // Corpo
+  // Corpo; o lado 0 é o esquerdo dele (+x)
   g.add(bloco(.35, .32, .22, camisa, 0, .43, 0, .04), bloco(.31, .1, .2, '#343b48', 0, .275, 0),
     membro(V(0, .55, 0), V(0, .66, 0), .08, .08, pele),
     bloco(.012, .1, .012, prata, 0, .525, .112, .004));
-  for (const s of [-1, 1]) {
-    g.add(membro(V(s * .085, .06, 0), V(s * .08, .27, 0), .062, .082, '#343b48'),
-      bloco(.125, .09, .23, '#e6e9ee', s * .09, .055, .035, .025, .012), bloco(.135, .025, .24, 'cinza', s * .09, .0125, .035, .004),
-      gira(bloco(.11, .05, .03, '#3a414d', s * .055, .578, .11, .01), -.3, 0, s * .45),
-      // manga com a faixa clara por fora
-      membro(V(s * .15, .55, 0), V(s * .235, .41, .06), .066, .078, camisa),
-      membro(V(s * .06, .592, 0), V(s * .175, .59, 0), .03, .036, faixa, 4), membro(V(s * .175, .59, 0), V(s * .292, .415, .06), .036, .042, faixa, 4),
+  for (const s of [1, -1]) {
+    pernas.push(junta(s * .082, .27, 0, membro(V(s * .085, .06, 0), V(s * .08, .27, 0), .062, .082, '#343b48'),
+      bloco(.125, .09, .23, '#e6e9ee', s * .09, .055, .035, .025, .012), bloco(.135, .025, .24, 'cinza', s * .09, .0125, .035, .004)));
+    g.add(pernas.at(-1), gira(bloco(.11, .05, .03, '#3a414d', s * .055, .578, .11, .01), -.3, 0, s * .45),
+      membro(V(s * .06, .592, 0), V(s * .175, .59, 0), .03, .036, faixa, 4));
+    // Manga com a faixa clara por fora: uma para os braços cruzados, outra para o braço solto.
+    cruzados.add(membro(V(s * .15, .55, 0), V(s * .235, .41, .06), .066, .078, camisa), membro(V(s * .175, .59, 0), V(s * .292, .415, .06), .036, .042, faixa, 4),
       membro(V(s * .235, .42, .06), V(s * .235, .355, .12), .058, .052, pele), k.malha(new T.IcosahedronGeometry(.055, 0), pele, s * .235, .35, .125));
+    const cotovelo = junta(s * .22, .38, 0, k.malha(new T.IcosahedronGeometry(.052, 0), pele, s * .22, .38, 0), membro(V(s * .22, .38, 0), V(s * .222, .24, 0), .05, .04, pele), bloco(.06, .09, .08, pele, s * .222, .21, 0, .015));
+    if (s > 0) cotovelo.add(k.malha(new T.CylinderGeometry(.05, .05, .035, 8), 'tinta', .002, -.115, 0));
+    const ombro = junta(s * .17, .55, 0, membro(V(s * .16, .56, 0), V(s * .22, .4, 0), .066, .074, camisa), membro(V(s * .175, .59, 0), V(s * .275, .4, 0), .036, .042, faixa, 4), cotovelo);
+    ombro.visible = false; bracos.push([ombro, cotovelo]); g.add(ombro);
   }
   // Antebraços cruzados: o direito dele por cima, com a mão no outro braço; relógio no esquerdo.
-  g.add(membro(V(-.235, .35, .125), V(.12, .425, .2), .052, .04, pele), gira(bloco(.11, .07, .05, pele, .165, .44, .175, .015), 0, .6, .2),
+  cruzados.add(membro(V(-.235, .35, .125), V(.12, .425, .2), .052, .04, pele), gira(bloco(.11, .07, .05, pele, .165, .44, .175, .015), 0, .6, .2),
     membro(V(.235, .35, .125), V(-.1, .38, .135), .052, .04, sombra), gira(bloco(.1, .075, .05, pele, -.2, .45, .15, .015), 0, -.5, -.5),
     membro(V(.07, .364, .16), V(.035, .367, .16), .052, .052, 'tinta', 8));
 
   // Cabeça
-  g.add(bloco(.7, .56, .48, pele, 0, .89, 0, .05, .07));
+  miolo.add(bloco(.7, .56, .48, pele, 0, .89, 0, .05, .07));
   for (const s of [-1, 1]) {
     const olho = k.malha(new T.SphereGeometry(.062, 12, 8), '#17171b', s * .165, .865, .232); olho.scale.z = .5;
-    g.add(olho,
+    miolo.add(olho,
       k.placa([[-.085, -.008], [-.075, .02], [.03, .04], [.09, .012], [.03, .008]].map(([x, y]) => [x * s, y]), .02, pelo, s * .175, .965, .245),
       k.placa([[0, 0], [.012, .022], [.07, .008], [.105, -.03], [.06, -.018]].map(([x, y]) => [x * s, y]), .02, pelo, s * .008, .742, .245),
       bloco(.05, .13, .1, sombra, s * .365, .85, 0, .015));
   }
   const nariz = k.malha(new T.ConeGeometry(.045, .09, 4), sombra, 0, .81, .243); nariz.scale.z = .8;
-  g.add(nariz, bloco(.1, .018, .02, '#94564a', 0, .7, .243, .004),
+  miolo.add(nariz, bloco(.1, .018, .02, '#94564a', 0, .7, .243, .004),
     k.placa([[-.1, .055], [-.05, .035], [0, .045], [.05, .035], [.1, .055], [.085, -.02], [.04, -.05], [-.04, -.05], [-.085, -.02]], .05, pelo, 0, .645, .225));
   // Argolas: uma na orelha direita dele, duas na esquerda.
-  for (const [x, y] of [[-.385, .78], [.385, .78], [.397, .82]]) g.add(gira(k.malha(new T.TorusGeometry(.02, .006, 4, 8), prata, x, y, .035), 0, .5, 0));
+  for (const [x, y] of [[-.385, .78], [.385, .78], [.397, .82]]) miolo.add(gira(k.malha(new T.TorusGeometry(.02, .006, 4, 8), prata, x, y, .035), 0, .5, 0));
 
   // Cabelo crespo: base lisa e tufos facetados, com a testa e as orelhas livres.
-  g.add(bloco(.75, .18, .54, cabelo, 0, 1.14, -.005, .04), bloco(.73, .42, .2, cabelo, 0, .97, -.17, .05));
-  const tufo = (x, y, z, r, n) => g.add(gira(k.malha(new T.IcosahedronGeometry(r, 0), cabelo, x, y, z), n, n * 1.7, n * .6));
+  miolo.add(bloco(.75, .18, .54, cabelo, 0, 1.14, -.005, .04), bloco(.73, .42, .2, cabelo, 0, .97, -.17, .05));
+  const tufo = (x, y, z, r, n) => miolo.add(gira(k.malha(new T.IcosahedronGeometry(r, 0), cabelo, x, y, z), n, n * 1.7, n * .6));
   let n = 0;
   for (let x = -2; x <= 2; x++) for (let z = -2; z <= 1; z++) tufo(x * .145, 1.225 - x * x * .018 - (z + .5) ** 2 * .012, z * .135 + .05, .098, ++n);
   for (let x = -3; x <= 3; x++) { tufo(x * .108, 1.115 + (x % 2 ? .022 : 0) - (x * x > 4 ? .03 : 0), .225, x % 2 ? .078 : .066, ++n); for (const y of [.82, .96, 1.1]) tufo(x * .108, y, -.25, .08, ++n); }
   for (const s of [-1, 1]) for (const [y, z] of [[1.12, .12], [1.12, -.02], [1.12, -.16], [1.03, .13], [1.01, .03], [1, -.07], [.99, -.17], [.9, -.11], [.86, -.18]]) tufo(s * .36, y, z, y > 1.1 ? .085 : .07, ++n);
+  g.userData = { cabeca, cruzados, pernas, bracos };
   return g;
 }
 
+
+// Rotina do boneco: escolhe uma parada, anda até ela, usa o objeto e olha para a câmera.
+// Parada: { x, z, olha: [x, z], usar }, em metros do quarto. O meio (LIVRE) não tem móveis, então todo caminho passa por ele.
+function criarRotina(boneco, paradas, { visivel, camera }) {
+  const LIVRE = 1.1, { cabeca, cruzados, pernas, bracos } = boneco.userData, pos = boneco.position, casa = [pos.clone(), boneco.rotation.y];
+  const prende = v => Math.max(-LIVRE, Math.min(LIVRE, v)), volta = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // Pose em radianos: pernas [e, d]; bracos [[frente, lado, cotovelo], ...]; null deixa os braços cruzados.
+  const base = { pernas: [0, 0], bracos: null, cabeca: 0 };
+  let pose = base, rumo = casa[1], usando = null, ultima, vida, contagem = 0;
+  const b = {
+    pos, pose: p => pose = { ...base, ...p },
+    vira: (x, z) => { rumo = Math.atan2(x - pos.x, z - pos.z); },
+    *dura(seg, fn = () => {}) { for (let t = 0; t < seg;) { t += yield; fn(Math.min(1, t / seg)); } },
+    *anda(x, z) {
+      const de = pos.clone(), d = Math.hypot(x - de.x, z - de.z); if (d < .01) return;
+      b.vira(x, z);
+      for (let m = 0; m < d;) {
+        m = Math.min(d, m + .8 * (yield)); const f = Math.sin(m * 12);
+        pos.set(de.x + (x - de.x) * m / d, Math.abs(f) * .015, de.z + (z - de.z) * m / d);
+        b.pose({ pernas: [f * .5, -f * .5], bracos: [[-f * .5, .08, -.3], [f * .5, .08, -.3]] });
+      }
+      pos.y = 0; b.pose();
+    },
+    *pula(x, y, z, alto = .25) {
+      const de = pos.clone();
+      yield* b.dura(.5, t => pos.set(de.x + (x - de.x) * t, de.y + (y - de.y) * t + 4 * alto * t * (1 - t), de.z + (z - de.z) * t));
+    }
+  };
+  function* viver() {
+    yield* b.dura(1.5);
+    for (;;) {
+      const opcoes = paradas.filter(p => p !== ultima && visivel(p)), p = opcoes[Math.floor(Math.random() * opcoes.length)];
+      if (!p) { yield* b.dura(1); continue; }
+      yield* b.anda(prende(pos.x), prende(pos.z)); yield* b.anda(prende(p.x), prende(p.z)); yield* b.anda(p.x, p.z);
+      ultima = p; b.vira(...p.olha); yield* b.dura(.4);
+      usando = p; try { yield* p.usar(b); } finally { usando = null; }
+      b.pose(); rumo = camera(); yield* b.dura(.5);
+      yield* b.dura(1.4, t => b.pose({ bracos: [[0, .1, -.2], [0, 1.9 + Math.sin(t * 20) * .25, 0]] })); // aceno
+      b.pose(); yield* b.dura(2);
+    }
+  }
+  function mover(seg) {
+    const k = seg ? 1 - Math.exp(-seg * 14) : 1, vai = (o, eixo, v) => { o.rotation[eixo] += (v - o.rotation[eixo]) * k; };
+    boneco.rotation.y += volta(rumo - boneco.rotation.y) * (seg ? 1 - Math.exp(-seg * 8) : 1);
+    vai(cabeca, 'x', pose.cabeca); pernas.forEach((p, i) => vai(p, 'x', pose.pernas[i]));
+    cruzados.visible = !pose.bracos;
+    bracos.forEach(([ombro, cotovelo], i) => {
+      ombro.visible = !!pose.bracos; const [x, z, c] = pose.bracos?.[i] ?? [-.4, 0, -1.4]; // solto, parte de perto dos braços cruzados
+      vai(ombro, 'x', x); vai(ombro, 'z', i ? -z : z); vai(cotovelo, 'x', c);
+    });
+  }
+  const rotina = {
+    // Avança dt ms e devolve um texto que só muda quando há algo novo para desenhar.
+    passo(dt) {
+      const seg = dt / 1000 * (usando && !visivel(usando) ? 4 : 1); // o objeto sumiu com a parede: termina logo
+      vida.next(seg); mover(seg); if (usando) contagem++;
+      return [contagem, ...pos, boneco.rotation.y, cabeca.rotation.x, pernas[0].rotation.x, ...bracos.flatMap(([o, c]) => [o.rotation.x, o.rotation.z, c.rotation.x])].map(n => n.toFixed(3)).join();
+    },
+    reiniciar() { vida?.return(); vida = viver(); vida.next(); pos.copy(casa[0]); rumo = casa[1]; pose = base; ultima = null; mover(0); }
+  };
+  rotina.reiniciar(); return rotina;
+}
 
 /* Quarto: quatro paredes, cada uma com seu grupo de peças. Os textos vêm do HTML ("Ver tudo em texto"). */
 async function montarQuarto() {
@@ -616,6 +688,7 @@ async function montarQuarto() {
     });
     const p = k.malha(new THREE.PlaneGeometry(l, a), aceso(m), 0, a / 2); p.castShadow = false; return k.grupo(p);
   };
+  const tocaveis = {}; // objetos que o boneco usa
   const itens = s => [...detalhes.querySelectorAll(s)], linhas = li => [...li.children].map(e => e.textContent.trim());
 
   // Parede 0: projetos e ideias
@@ -623,7 +696,7 @@ async function montarQuarto() {
   const objetos = { 'd-mini': criarNovelo, 'd-stock': criarCaixas, 'd-techfix': criarBanco };
   itens('.t-projetos button').forEach((b, n) => {
     const o = objetos[b.dataset.abre](k), t = letreiro(b.textContent, .78, .24, undefined, 'left');
-    o.position.set(-.32, 0, 0); t.position.set(.5, .22, .02);
+    tocaveis[b.dataset.abre] = o; o.position.set(-.32, 0, 0); t.position.set(.5, .22, .02);
     por(0, k.grupo(o, t), -1.2, 1.98 - .93 * n, .32, { onda: 3, abre: b.dataset.abre, nome: `Abrir projeto ${b.textContent}` });
   });
   const lampada = criarLampada(k), ideia = k.malha(new THREE.PlaneGeometry(1.15, .55), aceso(k.tela(1.25, .6, (c, W) => {
@@ -631,15 +704,18 @@ async function montarQuarto() {
     k.texto(c, itens('.t-ideias li').map(li => li.textContent.trim()).join(' · '), W / 2, 96, W, 62, 700, '#f1ebdd');
   })), .38, .42, .12);
   ideia.castShadow = false; lampada.position.x = -.45;
+  const bulbo = lampada.children[5]; bulbo.material = bulbo.material.clone(); bulbo.material.emissive.set('#ffcf5a'); bulbo.material.emissiveIntensity = 0;
   por(0, criarPrateleira(k, 1.9), 1.25, 1.5, 0, { onda: 2 });
   por(0, k.grupo(lampada, ideia), 1.25, 1.5, .25, { onda: 3 });
   por(0, criarEspada(k), -1.5, 2.9, .3, { onda: 3 });
-  por(0, criarCostela(k), -2.72, 0, .55);
+  const costela = criarCostela(k); por(0, costela, -2.72, 0, .55);
 
   // Parede 1: mural, mesa e carreira
   por(1, criarMural(k, itens('.t-notas li').map(li => li.textContent.trim())), -1.4, 1.4, 0);
   por(1, criarMesa(k), -1.0, 0, 0);
-  por(1, criarNotebook(k), -.6, .8, .42, { onda: 2 });
+  const notebook = criarNotebook(k), visor = notebook.children.at(-1).children[1];
+  visor.material = visor.material.clone(); visor.material.emissive.set('#a9d3e0'); visor.material.emissiveIntensity = 0;
+  por(1, notebook, -.6, .8, .42, { onda: 2 });
   por(1, criarCadeira(k), -.7, 0, 1.0);
   const empresas = itens('.t-carreira li'), passo = Math.min(.82, 2.4 / empresas.length);
   por(1, letreiro('Carreira', 1.1, .32, '#f0bd4a'), 1.62, 2.8, .03);
@@ -649,15 +725,17 @@ async function montarQuarto() {
   });
 
   const boneco = criarBoneco(k); boneco.rotation.y = .6;
-  por(1, boneco, 1.65, 0, .7, { onda: 2 });
+  const pecaBoneco = por(1, boneco, 1.65, 0, .7, { onda: 2 });
+  cena.attach(boneco); // nasce com a parede 1, mas anda pelo quarto todo
 
   // Parede 2: stacks em troféus, em duas prateleiras
-  const stacks = itens('.t-stacks li'), porLinha = Math.ceil(stacks.length / 2), vao = Math.min(1.32, 5.3 / porLinha);
+  const trofeus = [], stacks = itens('.t-stacks li'), porLinha = Math.ceil(stacks.length / 2), vao = Math.min(1.32, 5.3 / porLinha);
   por(2, letreiro('Stacks', 1.2, .36, '#f0bd4a'), 0, 3.32, .03);
   for (const [n, y] of [[0, 2.2], [1, .75]]) {
     por(2, criarPrateleira(k, 5.4), 0, y, 0);
     stacks.slice(n * porLinha, (n + 1) * porLinha).forEach((li, j, a) => {
       const t = criarTrofeu(k, li.dataset.trofeu, li.textContent.trim()); t.scale.setScalar(Math.min(1, vao / 1.05));
+      if (n) trofeus.push(t);
       por(2, t, (j - (a.length - 1) / 2) * vao, y, .32, { onda: 2 });
     });
   }
@@ -665,11 +743,46 @@ async function montarQuarto() {
   // Parede 3: certificados; com mais de seis, a grade ganha colunas e encolhe para caber
   const certs = itens('.t-certificados li'), colunas = Math.max(3, Math.ceil(certs.length / 2)), larg = 4 / colunas;
   por(3, letreiro('Certificados', 1.9, .36, '#f0bd4a'), 0, 3.32, .03);
+  const quadros = [];
   certs.forEach((li, n) => {
     const [nome, ...resto] = linhas(li), c = criarCertificado(k, { nome, linhas: resto }, n); c.scale.setScalar(larg / 1.78);
+    if (n >= colunas) quadros.push(c);
     por(3, c, (n % colunas - (colunas - 1) / 2) * larg, n < colunas ? 2.1 : 1.08, 0, { onda: 2 });
   });
   por(3, criarEspada(k), -2.6, 0, .5);
+
+  // Paradas do boneco: parede, onde ele fica e para onde olha (x e z na parede) e o que faz lá.
+  const luz = new THREE.PointLight('#ffcf5a', 0, 3.5); cena.add(luz); paredes[0].g.localToWorld(luz.position.set(.8, 1.8, .6));
+  const noQuarto = (i, x, z) => { const q = paredes[i].g.localToWorld(new THREE.Vector3(x, 0, z)); return [q.x, q.z]; };
+  const parada = (i, x, z, ox, oz, usar) => { const [a, b] = noQuarto(i, x, z); return { i, x: a, z: b, olha: noQuarto(i, ox, oz), usar }; };
+  // Estica o braço direito e mexe no objeto; fn recebe t de 0 a 1 e termina sempre em 1, mesmo se a rotina for interrompida.
+  const tocar = (alto, seg, fn) => function* (b) {
+    try { b.pose({ bracos: [[0, .1, -.2], [alto, 0, 0]] }); yield* b.dura(.4); yield* b.dura(seg, fn); } finally { fn(1); }
+  };
+  const balanco = t => Math.sin(t * 22) * (1 - t);
+  const paradas = [
+    parada(0, .8, 1, .8, .25, function* (b) { // pula e acende ou apaga a ideia
+      b.pose({ cabeca: -.25 }); yield* b.dura(.5);
+      b.pose({ cabeca: -.25, bracos: [[0, .3, -.2], [-2.4, .25, 0]] });
+      yield* b.pula(b.pos.x, 0, b.pos.z, .3);
+      const acesa = !luz.intensity; luz.intensity = acesa ? 4 : 0; bulbo.material.emissiveIntensity = acesa ? .8 : 0;
+      yield* b.dura(1);
+    }),
+    parada(0, -1.9, 1.35, -2.72, .55, tocar(-1.1, 1.6, t => { costela.rotation.z = balanco(t) * .09; })),
+    parada(1, .05, 1.3, -.7, 1, function* (b) { // senta e programa
+      const [x, z] = noQuarto(1, -.7, .98), volta = [b.pos.x, b.pos.z], mesa = noQuarto(1, -.7, 0);
+      try {
+        b.pose({ pernas: [-.6, -.6], bracos: [[-.5, .3, -.5], [-.5, .3, -.5]] }); yield* b.pula(x, .39, z);
+        b.vira(...mesa); visor.material.emissiveIntensity = .5;
+        yield* b.dura(6, t => { const d = Math.sin(t * 90) * .12; b.pose({ cabeca: .12, pernas: [-1.25, -1.25], bracos: [[-1, 0, -.6 + d], [-1, 0, -.6 - d]] }); });
+      } finally { visor.material.emissiveIntensity = 0; }
+      b.vira(...volta); b.pose({ bracos: [[-.5, .3, -.5], [-.5, .3, -.5]] }); yield* b.pula(volta[0], 0, volta[1]);
+    })
+  ];
+  const caixas = tocaveis['d-stock'];
+  if (caixas) paradas.push(parada(0, -1.1, 1.05, -1.52, .32, tocar(-1.5, 1.4, t => { caixas.position.y = Math.abs(Math.sin(t * 9.42)) * .12 * (1 - t); caixas.rotation.z = balanco(t) * .1; })));
+  trofeus.forEach(t => { const { x } = t.position; paradas.push(parada(2, x + (x > 0 ? -.35 : .35), 1.05, x, .32, tocar(-1.35, 1.8, p => { t.rotation.y = p * p * (3 - 2 * p) * Math.PI * 2; }))); });
+  quadros.forEach(q => { const { x } = q.position, reto = q.rotation.z; paradas.push(parada(3, x + (x > 0 ? -.35 : .35), .62, x, 0, tocar(-1.6, 1.6, t => { q.rotation.z = reto + balanco(t) * .08; }))); });
 
   /* Câmera ortográfica, no mesmo ângulo da referência; a luz gira junto com ela. */
   const cam = new THREE.OrthographicCamera(); cam.near = .1; cam.far = 60;
@@ -681,6 +794,10 @@ async function montarQuarto() {
   // Parede vista por trás some para não tapar o quarto; quase na vertical nenhuma tapa, então aparecem todas.
   const deFrente = p => Math.cos((vis.yaw - p.angulo) * graus) * Math.cos(vis.el * graus) > (Math.abs(vis.el) > 70 ? -.35 : .03);
   const botoes = [...document.querySelectorAll('.vistas button')];
+  const rotina = criarRotina(boneco, paradas, { visivel: p => paredes[p.i].g.visible, camera: () => vis.yaw * graus });
+  const pausa = document.getElementById('pausa'); let solto = !semMovimento.matches, passos = '';
+  const rotular = () => { pausa.textContent = solto ? 'Pausar boneco' : 'Soltar boneco'; }; rotular();
+  pausa.onclick = () => { solto = !solto; rotular(); };
 
   function medir() {
     W = caixaQuarto.clientWidth; H = caixaQuarto.clientHeight; if (!W) return;
@@ -731,6 +848,9 @@ async function montarQuarto() {
       const on = livre || p.el.classList.contains('on'), e = on ? 1 : p.el.p ?? 0, cor = on || p.el.cor > .5;
       s += `|${e.toFixed(3)}${cor ? 'c' : ''}`; p.e = e; p.cor = cor;
     }
+    if (!pecaBoneco.cor || pecaBoneco.e < 1) { if (passos) { rotina.reiniciar(); passos = ''; } } // a parede está sendo montada
+    else if (solto) passos = rotina.passo(dt);
+    s += passos;
     if (s !== assinatura) {
       assinatura = s; assentado = parou; posicionar();
       for (const p of pecas) {

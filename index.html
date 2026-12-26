@@ -57,9 +57,10 @@
   #projetos { padding: clamp(3rem, 6vw, 5rem) var(--margem) 7rem; background: linear-gradient(var(--fundo), #1c2f55 9rem calc(100% - 9rem), var(--fundo)); }
   #t-projetos { color: #eef2f8; text-shadow: 1px 1px #b4bfd0, 2px 2px #a3afc2, 3px 3px #92a0b5, 4px 4px #8190a8, 5px 6px 8px #0b142666; }
   .vistas { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2rem; }
-  .vistas button { min-height: 44px; padding: 0 1.1rem; border: 1.5px solid var(--suave); background: none; color: var(--texto); font: 650 1rem Archivo, sans-serif; cursor: pointer; }
-  .vistas button:hover { background: #ffffff1f; }
+  .vistas button, #pausa { min-height: 44px; padding: 0 1.1rem; border: 1.5px solid var(--suave); background: none; color: var(--texto); font: 650 1rem Archivo, sans-serif; cursor: pointer; }
+  .vistas button:hover, #pausa:hover { background: #ffffff1f; }
   .vistas button[aria-pressed="true"] { border-color: var(--sol); background: var(--sol); color: var(--tinta); }
+  #pausa { margin-top: .75rem; }
   .dica { margin-top: .75rem; color: var(--suave); }
   .quarto { position: relative; margin: 1rem calc(var(--margem) * -1) 0; height: clamp(26rem, 100svh - 9rem, 56rem); overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; }
   .quarto:active { cursor: grabbing; }
@@ -148,6 +149,7 @@
         <button type="button" aria-pressed="false">Certificados</button>
       </div>
       <p class="dica" id="dica">Arraste para girar e inclinar. Arraste com o botão direito, ou com dois dedos, para mover. Clique no quarto e use a roda do mouse, ou a pinça, para aproximar. Os botões acima voltam à posição inicial.</p>
+      <button type="button" id="pausa">Pausar boneco</button>
       <div class="quarto" tabindex="0" role="group" aria-label="Quarto 3D: setas para girar e inclinar, Shift e setas para mover, mais e menos para aproximar, zero para voltar" aria-describedby="dica">
         <div class="parede" data-cena hidden></div>
         <div class="parede" data-cena hidden></div>
