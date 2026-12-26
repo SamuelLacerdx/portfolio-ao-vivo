@@ -503,6 +503,68 @@ function criarCertificado(k, dados, i) {
 }
 
 
+// Boneco colecionável do Samuel: cabeção facetado, corpo pequeno e braços cruzados. Altura de 1,3 m.
+function criarBoneco(k) {
+  const T = k.THREE, g = k.grupo(), V = (x, y, z) => new T.Vector3(x, y, z);
+  const pele = '#b9805a', sombra = '#a26c49', cabelo = '#28242a', pelo = '#33272a', camisa = '#2b3039', faixa = '#c3cbd6', prata = '#d5dbe4';
+  // Bloco de cantos chanfrados, centrado em (x, y, z); b é o chanfro das bordas e c o dos cantos.
+  const bloco = (l, a, p, cor, x, y, z, b = .03, c = b) => {
+    const X = l / 2 - b, Y = a / 2 - b;
+    const geo = new T.ExtrudeGeometry(new T.Shape([[-X + c, -Y], [X - c, -Y], [X, -Y + c], [X, Y - c], [X - c, Y], [-X + c, Y], [-X, Y - c], [-X, -Y + c]].map(q => new T.Vector2(...q))),
+      { depth: p - 2 * b, bevelThickness: b, bevelSize: b, bevelSegments: 1 });
+    geo.translate(0, 0, b - p / 2); return k.malha(geo, cor, x, y, z);
+  };
+  // Tronco de cone facetado do ponto a ao ponto b.
+  const membro = (a, b, ra, rb, cor, lados = 6) => {
+    const d = b.clone().sub(a), m = k.malha(new T.CylinderGeometry(rb, ra, d.length(), lados), cor);
+    m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return m;
+  };
+  const gira = (m, x, y, z) => { m.rotation.set(x, y, z); return m; };
+
+  // Corpo
+  g.add(bloco(.35, .32, .22, camisa, 0, .43, 0, .04), bloco(.31, .1, .2, '#343b48', 0, .275, 0),
+    membro(V(0, .55, 0), V(0, .66, 0), .08, .08, pele),
+    bloco(.012, .1, .012, prata, 0, .525, .112, .004));
+  for (const s of [-1, 1]) {
+    g.add(membro(V(s * .085, .06, 0), V(s * .08, .27, 0), .062, .082, '#343b48'),
+      bloco(.125, .09, .23, '#e6e9ee', s * .09, .055, .035, .025, .012), bloco(.135, .025, .24, 'cinza', s * .09, .0125, .035, .004),
+      gira(bloco(.11, .05, .03, '#3a414d', s * .055, .578, .11, .01), -.3, 0, s * .45),
+      // manga com a faixa clara por fora
+      membro(V(s * .15, .55, 0), V(s * .235, .41, .06), .066, .078, camisa),
+      membro(V(s * .06, .592, 0), V(s * .175, .59, 0), .03, .036, faixa, 4), membro(V(s * .175, .59, 0), V(s * .292, .415, .06), .036, .042, faixa, 4),
+      membro(V(s * .235, .42, .06), V(s * .235, .355, .12), .058, .052, pele), k.malha(new T.IcosahedronGeometry(.055, 0), pele, s * .235, .35, .125));
+  }
+  // Antebraços cruzados: o direito dele por cima, com a mão no outro braço; relógio no esquerdo.
+  g.add(membro(V(-.235, .35, .125), V(.12, .425, .2), .052, .04, pele), gira(bloco(.11, .07, .05, pele, .165, .44, .175, .015), 0, .6, .2),
+    membro(V(.235, .35, .125), V(-.1, .38, .135), .052, .04, sombra), gira(bloco(.1, .075, .05, pele, -.2, .45, .15, .015), 0, -.5, -.5),
+    membro(V(.07, .364, .16), V(.035, .367, .16), .052, .052, 'tinta', 8));
+
+  // Cabeça
+  g.add(bloco(.7, .56, .48, pele, 0, .89, 0, .05, .07));
+  for (const s of [-1, 1]) {
+    const olho = k.malha(new T.SphereGeometry(.062, 12, 8), '#17171b', s * .165, .865, .232); olho.scale.z = .5;
+    g.add(olho,
+      k.placa([[-.085, -.008], [-.075, .02], [.03, .04], [.09, .012], [.03, .008]].map(([x, y]) => [x * s, y]), .02, pelo, s * .175, .965, .245),
+      k.placa([[0, 0], [.012, .022], [.07, .008], [.105, -.03], [.06, -.018]].map(([x, y]) => [x * s, y]), .02, pelo, s * .008, .742, .245),
+      bloco(.05, .13, .1, sombra, s * .365, .85, 0, .015));
+  }
+  const nariz = k.malha(new T.ConeGeometry(.045, .09, 4), sombra, 0, .81, .243); nariz.scale.z = .8;
+  g.add(nariz, bloco(.1, .018, .02, '#94564a', 0, .7, .243, .004),
+    k.placa([[-.1, .055], [-.05, .035], [0, .045], [.05, .035], [.1, .055], [.085, -.02], [.04, -.05], [-.04, -.05], [-.085, -.02]], .05, pelo, 0, .645, .225));
+  // Argolas: uma na orelha direita dele, duas na esquerda.
+  for (const [x, y] of [[-.385, .78], [.385, .78], [.397, .82]]) g.add(gira(k.malha(new T.TorusGeometry(.02, .006, 4, 8), prata, x, y, .035), 0, .5, 0));
+
+  // Cabelo crespo: base lisa e tufos facetados, com a testa e as orelhas livres.
+  g.add(bloco(.75, .18, .54, cabelo, 0, 1.14, -.005, .04), bloco(.73, .42, .2, cabelo, 0, .97, -.17, .05));
+  const tufo = (x, y, z, r, n) => g.add(gira(k.malha(new T.IcosahedronGeometry(r, 0), cabelo, x, y, z), n, n * 1.7, n * .6));
+  let n = 0;
+  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 1; z++) tufo(x * .145, 1.225 - x * x * .018 - (z + .5) ** 2 * .012, z * .135 + .05, .098, ++n);
+  for (let x = -3; x <= 3; x++) { tufo(x * .108, 1.115 + (x % 2 ? .022 : 0) - (x * x > 4 ? .03 : 0), .225, x % 2 ? .078 : .066, ++n); for (const y of [.82, .96, 1.1]) tufo(x * .108, y, -.25, .08, ++n); }
+  for (const s of [-1, 1]) for (const [y, z] of [[1.12, .12], [1.12, -.02], [1.12, -.16], [1.03, .13], [1.01, .03], [1, -.07], [.99, -.17], [.9, -.11], [.86, -.18]]) tufo(s * .36, y, z, y > 1.1 ? .085 : .07, ++n);
+  return g;
+}
+
+
 /* Quarto: quatro paredes, cada uma com seu grupo de peças. Os textos vêm do HTML ("Ver tudo em texto"). */
 async function montarQuarto() {
   const caixaQuarto = document.querySelector('.quarto'), detalhes = document.getElementById('em-texto');
@@ -585,6 +647,9 @@ async function montarQuarto() {
     const [empresa, cargo, periodo] = linhas(li), c = criarCracha(k, { pessoa: 'Samuel Lacerda', empresa, cargo, periodo }, n);
     c.scale.setScalar(passo / 1.12); por(1, c, 1.62 + (n - (empresas.length - 1) / 2) * passo, 1.35, .02, { onda: 2 });
   });
+
+  const boneco = criarBoneco(k); boneco.rotation.y = .6;
+  por(1, boneco, 1.65, 0, .7, { onda: 2 });
 
   // Parede 2: stacks em troféus, em duas prateleiras
   const stacks = itens('.t-stacks li'), porLinha = Math.ceil(stacks.length / 2), vao = Math.min(1.32, 5.3 / porLinha);
