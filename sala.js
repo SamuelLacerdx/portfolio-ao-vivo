@@ -967,7 +967,7 @@ async function montarQuarto() {
     alvo.zoom = novo; deslocar((x - r.left - W / 2) * f, (y - r.top - H / 2) * f); return true;
   }
 
-  /* Mouse e toque. Um dedo que começa na vertical continua rolando a página (touch-action: pan-y). */
+  /* Mouse e toque. Dentro do quarto a página não rola (touch-action: none), senão o navegador cancela o arrasto vertical. */
   let arrastou = false;
   const dedos = new Map();
   function comecar(mover, valendo) {
@@ -987,7 +987,7 @@ async function montarQuarto() {
     comecar(antes.mover, true);
     const dx = gesto.x - antes.x, dy = gesto.y - antes.y;
     if (!antes.valendo) {
-      if (!dois && (e.pointerType === 'touch' ? Math.abs(dx) : Math.hypot(dx, dy)) < 6) { gesto = antes; return; }
+      if (!dois && Math.hypot(dx, dy) < 6) { gesto = antes; return; }
       arrastou = true; for (const id of dedos.keys()) caixaQuarto.setPointerCapture(id);
     }
     if (dois) { deslocar(dx, dy); if (antes.d && gesto.d) aproximar(gesto.d / antes.d, gesto.x, gesto.y); }
@@ -997,9 +997,9 @@ async function montarQuarto() {
   });
   const soltar = e => { if (dedos.delete(e.pointerId)) { comecar(false, dedos.size > 0); acordar(); } };
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, soltar);
-  caixaQuarto.addEventListener('lostpointercapture', soltar);
+  // No toque, a captura sai da peça tocada e vem para o quarto: esse aviso da peça não é o dedo soltando.
+  caixaQuarto.addEventListener('lostpointercapture', e => { if (e.target === caixaQuarto) soltar(e); });
   caixaQuarto.addEventListener('contextmenu', e => e.preventDefault());
-  caixaQuarto.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   caixaQuarto.addEventListener('click', e => { if (arrastou && e.detail) { e.stopPropagation(); e.preventDefault(); arrastou = false; } }, true);
   // A roda só aproxima com Ctrl ou depois de clicar no quarto; senão ele prenderia a rolagem da página.
   caixaQuarto.addEventListener('wheel', e => {

@@ -62,13 +62,13 @@
   .vistas button[aria-pressed="true"] { border-color: var(--sol); background: var(--sol); color: var(--tinta); }
   #pausa { margin-top: .75rem; }
   .dica { margin-top: .75rem; color: var(--suave); }
-  .quarto { position: relative; margin: 1rem calc(var(--margem) * -1) 0; height: clamp(26rem, 100svh - 9rem, 56rem); overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; }
+  .quarto { position: relative; margin: 1rem calc(var(--margem) * -1) 0; height: clamp(26rem, 100svh - 9rem, 56rem); overflow: hidden; touch-action: none; cursor: grab; user-select: none; }
   .quarto:active { cursor: grabbing; }
   .quarto:focus-visible { outline-offset: -4px; }
   .quarto canvas { display: block; width: 100%; height: 100%; mask-image: linear-gradient(transparent, #000 4% 96%, transparent); }
   .parede { position: absolute; inset: 0; pointer-events: none; }
   .parede > * { position: absolute; }
-  .parede button { padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; touch-action: pan-y; }
+  .parede button { padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; touch-action: none; }
   .parede button:hover { outline: 2px solid var(--sol); outline-offset: 4px; }
   #em-texto { margin-top: 1.5rem; }
   #em-texto summary { display: list-item; width: fit-content; padding: .6rem 0; font-weight: 650; cursor: pointer; }
